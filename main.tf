@@ -60,7 +60,7 @@ resource "aws_route_table_association" "public_1_assoc" {
 
 #8 Bastion Host Secqurity Group (front door firewall)
 
-resource "aws_security_group" "bastion-sg"{
+resource "aws_security_group" "bastion_sg"{
     name ="bastion-sg"
     description = "Allow SSH from anywhere to Bastion"
     vpc_id = aws_vpc.my_vpc.id
@@ -84,5 +84,93 @@ resource "aws_security_group" "bastion-sg"{
         cidr_blocks=["0.0.0.0/0"]
 
     }
+    tags ={
+        Name = "basiton-sg"
+    }
 
 }
+
+#9 private web server sequrity group 
+resource "aws_security_group" "webserver_sg" {
+    name = "webserver_sg"
+    description = "Allow SSH and HTTP ONLY from Bastion Security Group"
+    vpc_id =aws_vpc.my_vpc.id
+
+    #inbound ssh 
+    ingress {
+        from_port = 22
+        to_port =22
+        protocol="tcp"
+        security_groups = [aws_security_group.bastion_sg.id]
+
+    }
+    #inbound http 
+    ingress{
+        from_port =80 
+        to_port = 80
+        protocol ="tcp"
+        security_groups =[aws_security_group.bastion_sg.id]
+
+    }
+    #outbound 
+    egress{
+        from_port =0
+        to_port = 0
+        protocol ="-1"
+        cidr_blocks =["0.0.0.0/0"]
+    }
+    tags ={
+        Name ="webserver-sg"
+    }
+}
+
+#10 fetch the lastest amazon linux 
+
+data "aws_ami" "amazon_linux"{
+    most_recent = true 
+    owners =["amazon"]
+
+    filter {
+        name ="name "
+        values = ["al2023-ami-2023.*-x86_64"]
+
+    }
+}
+#11 public subnet 
+
+resource "aws_instance" "bastion" {
+    ami = data.aws_ami.amazon_linux.id
+    instance_type ="t3.micro"
+    subnet_id = aws_subnet.public_1.id
+    vpc_security_group_ids =[aws_security_group.bastion_sg.id]
+    associate_public_ip_address = true
+
+    tags ={
+        Name ="bastion=host"
+    }
+}
+
+#12 private web server 
+resource "aws_instance" "web_server"{
+    ami = data.aws_ami.amazon_linux.id
+    instance_type ="t3.micro"
+    subnet_id =aws_subnet.private_1.id
+    vpc_security_group_ids      = [aws_security_group.webserver_sg.id]
+    associate_public_ip_address = false
+
+    user_data =<<-EOF
+    #!/bin/bash
+    dnf update -y
+    dnf install -y nginx
+    systemctl enable ngnix 
+    systemctl start mgnix 
+    echo "<h1>Welcome to Private Web Server (VPC Lab)</h1>" >/usr/share/nginx/html/index.html
+    EOF
+
+    tags = {
+        Name = "private-web-server"
+    }
+
+
+}
+
