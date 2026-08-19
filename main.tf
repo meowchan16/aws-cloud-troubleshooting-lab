@@ -95,6 +95,15 @@ resource "aws_security_group" "webserver_sg" {
     name = "webserver_sg"
     description = "Allow SSH and HTTP ONLY from Bastion Security Group"
     vpc_id =aws_vpc.my_vpc.id
+    
+    # 👈 THIS IS WHERE IT SITS:
+  ingress {
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [aws_security_group.bastion_sg.id]
+  }
+
 
     #inbound ssh 
     ingress {
@@ -105,13 +114,14 @@ resource "aws_security_group" "webserver_sg" {
 
     }
     #inbound http 
-    ingress{
+     ingress{
         from_port =80 
         to_port = 80
         protocol ="tcp"
         security_groups =[aws_security_group.bastion_sg.id]
 
     }
+   
     #outbound 
     egress{
         from_port =0
@@ -131,7 +141,7 @@ data "aws_ami" "amazon_linux"{
     owners =["amazon"]
 
     filter {
-        name ="name "
+        name ="name"
         values = ["al2023-ami-2023.*-x86_64"]
 
     }
